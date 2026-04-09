@@ -1,0 +1,57 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Tenant {
+  id               String         @id @default(cuid())
+  name             String
+  twilioNumber     String         @unique 
+  createdAt        DateTime       @default(now())
+  
+  // Custom Configuration
+  systemPrompt     String?        @db.Text // AI instructions (e.g., You are a friendly plumber...)
+  allowAiChat      Boolean        @default(true) // If false, system just sends static auto-reply
+  staticAutoReply  String?        // What to send if AI chat is disabled
+  whatsappTemplate String?        // Template ID for WhatsApp outbound
+
+  conversations    Conversation[]
+}
+
+model Contact {
+  id            String         @id @default(cuid())
+  phoneNumber   String         @unique
+  name          String?
+  createdAt     DateTime       @default(now())
+  conversations Conversation[]
+}
+
+model Conversation {
+  id          String    @id @default(cuid())
+  tenantId    String
+  contactId   String
+  status      String    @default("bot_active") // 'bot_active' | 'human_active' | 'resolved'
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant      Tenant    @relation(fields: [tenantId], references: [id])
+  contact     Contact   @relation(fields: [contactId], references: [id])
+  messages    Message[]
+  
+  @@unique([tenantId, contactId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  body           String
+  sender         String       // 'ai' | 'human' | 'customer'
+  channel        String       // 'sms' | 'whatsapp'
+  createdAt      DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+}
